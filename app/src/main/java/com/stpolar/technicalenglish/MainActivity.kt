@@ -214,7 +214,7 @@ class MainActivity:Activity(),TextToSpeech.OnInitListener{
   val h=split(lines[0]).map{it.trim().lowercase()};return lines.drop(1).map{line->val cols=split(line);JSONObject().apply{h.forEachIndexed{idx,k->if(idx<cols.size)put(k,cols[idx].trim())}}}
  }
  private fun parseXlsx(uri:Uri):List<JSONObject>{
-  val entries=HashMap<String,ByteArray>();ZipInputStream(contentResolver.openInputStream(uri)!!).use{z->var e=z.nextEntry;while(e!=null){if(e.name=="xl/sharedStrings.xml"||e.name=="xl/worksheets/sheet1.xml")val out=java.io.ByteArrayOutputStream();val buf=ByteArray(8192);while(true){val n=z.read(buf);if(n<=0)break;out.write(buf,0,n)};entries[e.name]=out.toByteArray();e=z.nextEntry}}
+  val entries=HashMap<String,ByteArray>();ZipInputStream(contentResolver.openInputStream(uri)!!).use{z->var e=z.nextEntry;while(e!=null){if(e.name=="xl/sharedStrings.xml"||e.name=="xl/worksheets/sheet1.xml"){val out=java.io.ByteArrayOutputStream();val buf=ByteArray(8192);while(true){val n=z.read(buf);if(n<=0)break;out.write(buf,0,n)};entries[e.name]=out.toByteArray()};e=z.nextEntry}}
   fun xml(bytes:ByteArray)=Xml.newPullParser().apply{setInput(bytes.inputStream(),"UTF-8")}
   val shared=mutableListOf<String>();entries["xl/sharedStrings.xml"]?.let{p->val x=xml(p);var ev=x.eventType;val sb=StringBuilder();while(ev!=XmlPullParser.END_DOCUMENT){if(ev==XmlPullParser.START_TAG&&x.name=="t")sb.setLength(0);if(ev==XmlPullParser.TEXT)sb.append(x.text);if(ev==XmlPullParser.END_TAG&&x.name=="si")shared.add(sb.toString());ev=x.next()}}
   val bytes=entries["xl/worksheets/sheet1.xml"]?:throw IllegalArgumentException("找不到工作表")
