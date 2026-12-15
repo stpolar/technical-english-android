@@ -130,7 +130,7 @@ class MainActivity:Activity(),TextToSpeech.OnInitListener{
   val all=db.all();val items=all.filter{(filter=="全部"||(filter=="收藏"&&it.favorite)||it.category==filter)&& (query.isBlank()||it.term.contains(query,true)||it.meaning.contains(query,true)||it.example.contains(query,true))}
   status.text="显示 ${items.size} / ${all.size} 条课程"
   // Preserve search and filter controls; rebuild only cards after the first four library views.
-  while(list.childCount>4)list.removeViewAt(4)
+  while(list.childCount>3)list.removeViewAt(3)
   items.forEach{c->
    val card=LinearLayout(this).apply{orientation=1;setPadding(dp(12),dp(10),dp(12),dp(8));setBackgroundColor(-1)}
    val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
@@ -188,7 +188,7 @@ class MainActivity:Activity(),TextToSpeech.OnInitListener{
   try{val i=Intent(Engine.ACTION_INSTALL_TTS_DATA);startActivity(i)}catch(e:Exception){AlertDialog.Builder(this).setMessage("请在安卓系统设置中打开：系统/语言与输入法/文字转语音输出，选择已安装的英语语音。不同手机菜单名称可能略有不同。").setPositiveButton("好",null).show()}
  }
  private fun openImport(){
-  val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*";putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("application/json","text/csv","text/comma-separated-values","text/plain","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-excel"));addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+  val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*";putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("application/json","text/csv","text/comma-separated-values","text/plain","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-excel"));putExtra(Intent.EXTRA_TITLE,"选择课程文件");addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
   try{startActivityForResult(i,pickImport)}catch(e:Exception){Toast.makeText(this,"无法打开系统文件选择器",Toast.LENGTH_LONG).show()}
  }
  private fun exportJson(){
@@ -214,7 +214,7 @@ class MainActivity:Activity(),TextToSpeech.OnInitListener{
   val h=split(lines[0]).map{it.trim().lowercase()};return lines.drop(1).map{line->val cols=split(line);JSONObject().apply{h.forEachIndexed{idx,k->if(idx<cols.size)put(k,cols[idx].trim())}}}
  }
  private fun parseXlsx(uri:Uri):List<JSONObject>{
-  val entries=HashMap<String,ByteArray>();ZipInputStream(contentResolver.openInputStream(uri)!!).use{z->var e=z.nextEntry;while(e!=null){if(e.name=="xl/sharedStrings.xml"||e.name=="xl/worksheets/sheet1.xml")entries[e.name]=z.readBytes();e=z.nextEntry}}
+  val entries=HashMap<String,ByteArray>();ZipInputStream(contentResolver.openInputStream(uri)!!).use{z->var e=z.nextEntry;while(e!=null){if(e.name=="xl/sharedStrings.xml"||e.name=="xl/worksheets/sheet1.xml")val out=java.io.ByteArrayOutputStream();val buf=ByteArray(8192);while(true){val n=z.read(buf);if(n<=0)break;out.write(buf,0,n)};entries[e.name]=out.toByteArray();e=z.nextEntry}}
   fun xml(bytes:ByteArray)=Xml.newPullParser().apply{setInput(bytes.inputStream(),"UTF-8")}
   val shared=mutableListOf<String>();entries["xl/sharedStrings.xml"]?.let{p->val x=xml(p);var ev=x.eventType;val sb=StringBuilder();while(ev!=XmlPullParser.END_DOCUMENT){if(ev==XmlPullParser.START_TAG&&x.name=="t")sb.setLength(0);if(ev==XmlPullParser.TEXT)sb.append(x.text);if(ev==XmlPullParser.END_TAG&&x.name=="si")shared.add(sb.toString());ev=x.next()}}
   val bytes=entries["xl/worksheets/sheet1.xml"]?:throw IllegalArgumentException("找不到工作表")
