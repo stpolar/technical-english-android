@@ -28,8 +28,19 @@ class Db(context:Activity):SQLiteOpenHelper(context,"technical_english.db",null,
   seed(db)
  }
  override fun onUpgrade(db:SQLiteDatabase,old:Int,now:Int){
-  if(old<2) db.execSQL("ALTER TABLE courses ADD COLUMN category TEXT NOT NULL DEFAULT 'Workplace'")
-  if(old<3){ listOf("correct INTEGER NOT NULL DEFAULT 0","wrong INTEGER NOT NULL DEFAULT 0","difficulty INTEGER NOT NULL DEFAULT 2","lastReviewed INTEGER NOT NULL DEFAULT 0").forEach{db.execSQL("ALTER TABLE courses ADD COLUMN $it")} }
+  // Migrations are idempotent: earlier app builds already had category despite a lower DB version.
+  fun hasColumn(name:String):Boolean {
+   db.rawQuery("PRAGMA table_info(courses)",null).use{c->while(c.moveToNext())if(c.getString(c.getColumnIndexOrThrow("name"))==name)return true}
+   return false
+  }
+  val columns=listOf(
+   "category" to "TEXT NOT NULL DEFAULT 'Workplace'",
+   "correct" to "INTEGER NOT NULL DEFAULT 0",
+   "wrong" to "INTEGER NOT NULL DEFAULT 0",
+   "difficulty" to "INTEGER NOT NULL DEFAULT 2",
+   "lastReviewed" to "INTEGER NOT NULL DEFAULT 0"
+  )
+  columns.forEach{(name,definition)->if(!hasColumn(name))db.execSQL("ALTER TABLE courses ADD COLUMN $name $definition")}
  }
  private fun seed(db:SQLiteDatabase){
   val rows=listOf(
@@ -170,7 +181,7 @@ class MainActivity:Activity(),TextToSpeech.OnInitListener{
   box.addView(text(prompt,26f,0xFF182230.toInt()).apply{setPadding(0,dp(14),0,dp(14));typeface=Typeface.DEFAULT_BOLD})
   if(showEnglish)box.addView(button("播放发音"){speak(c.term)})
   box.addView(text("先在心里回忆答案，再点击显示答案。",14f))
-  AlertDialog.Builder(this).setTitle("主动回忆").setView(box).setNegativeButton("不会"){_,_->db.result(c,false);showAnswer(c)}.setPositiveButton("显示答案"){_,_->showAnswer(c)}.setOnCancelListener{mode="练习";render()}.show()
+  AlertDialog.Builder(this).setTitle("主动回忆").setView(box).setNegativeButton("不会"){_,_->showAnswer(c)}.setPositiveButton("显示答案"){_,_->showAnswer(c)}.setOnCancelListener{mode="练习";render()}.show()
  }
  private fun showAnswer(c:Course){
   AlertDialog.Builder(this).setTitle(c.term).setMessage("${c.meaning}\n\n${c.example}\n\n复习 ${c.reviewed} 次 · 正确 ${c.correct} · 错误 ${c.wrong}").setNeutralButton("再听一次"){_,_->speak(c.term);nextQuestion()}.setNegativeButton("记错了"){_,_->db.result(c,false);nextQuestion()}.setPositiveButton("记住了"){_,_->db.result(c,true);nextQuestion()}.show()
